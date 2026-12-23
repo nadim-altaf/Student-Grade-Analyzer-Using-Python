@@ -5,7 +5,9 @@ A menu-driven Python program that analyzes student marks and reports academic pe
 ## Features
 - Marks input for five subjects, with validation
 - Total, average, grade and pass/fail status
-- Individual reports, search by roll number and class summary
+- Individual reports, search, update and delete by roll number
+- Class summary with subject averages, rankings and CSV export
+- Records saved automatically to `students.json`
 
 ## Grading rules
 A student passes with at least 40 in every subject. Failed students get grade F.
@@ -24,4 +26,4 @@ A student passes with at least 40 in every subject. Failed students get grade F.
 
 Needs Python 3.6 or later and no extra libraries. In Google Colab, paste the code into a cell and run it.
 
-Data is kept in memory, so it is cleared when the program exits.
+Records are saved in the folder you run the program from. In Google Colab, they are lost when the runtime is reset.

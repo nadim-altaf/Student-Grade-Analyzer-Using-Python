@@ -1,5 +1,10 @@
 """Student Grade Analyzer: record marks and report academic performance."""
 
+import csv
+import json
+
+DATA_FILE = "students.json"
+CSV_FILE = "report.csv"
 PASS_MARK = 40   # minimum marks needed in every subject
 MAX_MARK = 100
 SUBJECTS = ("English", "Mathematics", "Science", "Social Studies", "Computer Science")
@@ -64,6 +69,7 @@ def add_student(students):
     name = get_text("Student name: ")
     marks = {subject: get_mark(subject) for subject in SUBJECTS}
     students[roll_no] = analyze_student(name, roll_no, marks)
+    save_students(students)
     print(f"Saved {name}.")
 
 
@@ -116,22 +122,111 @@ def show_class_summary(students):
     print(f"Failed        : {len(results) - passed}")
     print(f"Class average : {class_average:.2f}")
     print(f"Highest total : {highest:g} ({', '.join(toppers)})")
+    print("Subject averages:")
+    for subject in SUBJECTS:
+        average = sum(s["marks"][subject] for s in results) / len(results)
+        print(f"  {subject:<20}{average:>6.2f}")
+
+
+def load_students():
+    """Read saved marks and recalculate the results."""
+    try:
+        with open(DATA_FILE, encoding="utf-8") as file:
+            saved = json.load(file)
+    except FileNotFoundError:
+        return {}
+    return {roll: analyze_student(s["name"], roll, s["marks"])
+            for roll, s in saved.items()}
+
+
+def save_students(students):
+    data = {roll: {"name": s["name"], "marks": s["marks"]}
+            for roll, s in students.items()}
+    with open(DATA_FILE, "w", encoding="utf-8") as file:
+        json.dump(data, file, indent=2)
+
+
+def update_student(students):
+    roll_no = get_text("Roll number to update: ")
+    if roll_no not in students:
+        print("Student not found.")
+        return
+    name = students[roll_no]["name"]
+    print(f"Enter new marks for {name}.")
+    marks = {subject: get_mark(subject) for subject in SUBJECTS}
+    students[roll_no] = analyze_student(name, roll_no, marks)
+    save_students(students)
+    print("Marks updated.")
+
+
+def delete_student(students):
+    roll_no = get_text("Roll number to delete: ")
+    if roll_no not in students:
+        print("Student not found.")
+        return
+    if input(f"Delete {students[roll_no]['name']}? (y/n): ").strip().lower() == "y":
+        del students[roll_no]
+        save_students(students)
+        print("Deleted.")
+
+
+def ranked(students):
+    return sorted(students.values(), key=lambda s: s["total"], reverse=True)
+
+
+def show_rankings(students):
+    """Rank by total marks. Equal totals share a rank."""
+    if not students:
+        print("No students added yet.")
+        return
+    print(f"\n{'Rank':<6}{'Name':<20}{'Total':>7}{'Grade':>7}")
+    rank, previous = 0, None
+    for position, s in enumerate(ranked(students), start=1):
+        if s["total"] != previous:
+            rank, previous = position, s["total"]
+        print(f"{rank:<6}{s['name']:<20}{s['total']:>7g}{s['grade']:>7}")
+
+
+def export_csv(students):
+    if not students:
+        print("No students added yet.")
+        return
+    try:
+        with open(CSV_FILE, "w", newline="", encoding="utf-8") as file:
+            writer = csv.writer(file)
+            writer.writerow(["Roll No", "Name", *SUBJECTS,
+                             "Total", "Average", "Grade", "Result"])
+            for s in ranked(students):
+                writer.writerow([s["roll_no"], s["name"],
+                                 *(s["marks"][subject] for subject in SUBJECTS),
+                                 s["total"], round(s["average"], 2),
+                                 s["grade"], s["status"]])
+    except PermissionError:
+        print(f"Close {CSV_FILE} and try again.")
+        return
+    print(f"Report saved to {CSV_FILE}.")
 
 
 def main():
-    students = {}  # roll number -> result dictionary
-    actions = {
-        "1": add_student,
-        "2": search_student,
-        "3": show_all_reports,
-        "4": show_class_summary,
-    }
+    students = load_students()  # roll number -> result dictionary
+    menu = (
+        ("Add student", add_student),
+        ("Search student", search_student),
+        ("Update marks", update_student),
+        ("Delete student", delete_student),
+        ("Show all reports", show_all_reports),
+        ("Class summary", show_class_summary),
+        ("Rankings", show_rankings),
+        ("Export to CSV", export_csv),
+    )
+    actions = {str(number): action for number, (_, action) in enumerate(menu, 1)}
     while True:
         print("\n===== Student Grade Analyzer =====")
-        print("1. Add student\n2. Search student\n3. Show all reports")
-        print("4. Class summary\n5. Exit")
-        choice = input("Choose (1-5): ").strip()
-        if choice == "5":
+        for number, (label, _) in enumerate(menu, 1):
+            print(f"{number}. {label}")
+        print("0. Exit")
+        choice = input("Choose: ").strip()
+        if choice == "0":
             print("Goodbye!")
             break
         if choice in actions:
